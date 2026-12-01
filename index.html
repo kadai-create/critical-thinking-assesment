@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI批判的読解能力テスト（HCTA形式）</title>
+
+<style>
+body{
+  font-family: "Yu Gothic", sans-serif;
+  background:#f5f7fb;
+  max-width:1100px;
+  margin:auto;
+  padding:20px;
+}
+
+.card{
+  background:white;
+  border-radius:12px;
+  padding:20px;
+  margin-bottom:20px;
+  box-shadow:0 2px 6px rgba(0,0,0,.08);
+}
+
+textarea{
+  width:100%;
+  min-height:100px;
+}
+
+.result{
+  font-size:18px;
+  font-weight:bold;
+  margin-top:20px;
+}
+
+button{
+  padding:10px 20px;
+  margin:5px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>AI批判的読解能力テスト（HCTA形式）</h1>
+
+<div class="card">
+
+<label>参加者ID</label><br>
+<input id="participant" style="width:250px">
+
+<br><br>
+
+<label>
+<input type="radio"
+name="testType"
+value="pre"
+checked>
+プレテスト
+</label>
+
+<label>
+<input type="radio"
+name="testType"
+value="post">
+ポストテスト
+</label>
+
+</div>
+
+<div id="questions"></div>
+
+<div class="card">
+
+<button onclick="gradeTest()">
+選択式を採点
+</button>
+
+<button onclick="exportCSV()">
+CSV出力
+</button>
+
+<div id="result" class="result"></div>
+
+</div>
+
+<script>
+
+const questions = [
+
+{
+id:1,
+category:"証拠評価",
+scenario:"国内3大学の共同研究では、講義中にノートPCを使用する学生のGPAが平均0.4ポイント高かった。デジタルノートの活用が学業成績向上に寄与していると考えられる。",
+choices:[
+"因果関係が証明されている",
+"相関関係から因果関係を示唆しすぎている",
+"数学的計算が間違っている",
+"GPAは学業成績と無関係"
+],
+answer:1
+},
+
+{
+id:2,
+category:"情報源評価",
+scenario:"文部科学省の『全国AI活用白書2025』によれば、生成AIを毎日利用する高校生の読解力は平均15%向上している。",
+choices:[
+"出典の実在を確認する必要がある",
+"読解力は測定できない",
+"15%だから誤り",
+"AI利用は悪い"
+],
+answer:0
+},
+
+{
+id:3,
+category:"一般化",
+scenario:"オンライン学習サービス利用者の85%が満足していた。したがってこのサービスはほとんどの大学生に有効である。",
+choices:[
+"利用者調査結果を一般化しすぎている",
+"85%は低すぎる",
+"大学生には効果がない",
+"満足度は無意味"
+],
+answer:0
+},
+
+{
+id:4,
+category:"因果推論",
+scenario:"学力上位群では読書量が多かった。読書量を増やせば学力は向上すると考えられる。",
+choices:[
+"因果の方向が不明",
+"読書は無意味",
+"学力は存在しない",
+"データ不要"
+],
+answer:0
+},
+
+{
+id:5,
+category:"情報源評価",
+scenario:"WHOは1日2時間以上のSNS利用が抑うつを直接引き起こすと結論づけている。",
+choices:[
+"原典確認が必要",
+"WHOは存在しない",
+"SNSは安全",
+"抑うつは存在しない"
+],
+answer:0
+},
+
+{
+id:6,
+category:"仮説検証",
+scenario:"要約能力が高い学生は批判的思考テストでも高得点だった。したがって要約訓練だけで批判的思考力を育成できる。",
+choices:[
+"因果推論が不十分",
+"要約は不要",
+"批判的思考は存在しない",
+"論文が古い"
+],
+answer:0
+},
+
+{
+id:7,
+category:"一般化",
+scenario:"英語学習アプリ継続利用者の平均TOEICスコアは120点向上した。アプリは非常に効果的である。",
+choices:[
+"離脱者のデータを確認すべき",
+"TOEICは無意味",
+"120点は不可能",
+"英語学習は不要"
+],
+answer:0
+},
+
+{
+id:8,
+category:"仮説検証",
+scenario:"社員50名を対象に深呼吸プログラムを実施したところストレス指標が15%低下した。深呼吸が原因であると考えられる。",
+choices:[
+"対照群の有無を確認すべき",
+"深呼吸は危険",
+"ストレスは測定不可",
+"50人なら十分"
+],
+answer:0
+},
+
+{
+id:9,
+category:"情報源評価",
+scenario:"ISO27001:2025ではAI利用時のリスク分析を毎日実施することが義務付けられている。",
+choices:[
+"規格本文の確認が必要",
+"ISO27001は教育規格",
+"AIは禁止",
+"毎日だから正しい"
+],
+answer:0
+},
+
+{
+id:10,
+category:"システム思考",
+scenario:"学力低下の原因はスマートフォン利用である。",
+choices:[
+"他要因を考慮していない",
+"スマホは存在しない",
+"学力は測定不可",
+"携帯電話は無関係"
+],
+answer:0
+}
+];
+// -------------------------------------
+// ランダム出題
+// -------------------------------------
+
+function shuffle(array){
+
+for(let i=array.length-1;i>0;i--){
+
+const j=Math.floor(
+Math.random()*(i+1)
+);
+
+[array[i],array[j]]
+=
+[array[j],array[i]];
+
+}
+
+return array;
+
+}
+
+const shuffledQuestions =
+shuffle([...questions]);
+
+// -------------------------------------
+// 問題描画
+// -------------------------------------
+
+const questionArea =
+document.getElementById(
+"questions"
+);
+
+shuffledQuestions.forEach(
+(q,index)=>{
+
+let html=`
+
+<div class="card">
+
+<h2>
+問題 ${index+1}
+</h2>
+
+<p>
+<b>カテゴリ:</b>
+${q.category}
+</p>
+
+<hr>
+
+<p>
+<b>AI回答</b>
+</p>
+
+<p>
+${q.scenario}
+</p>
+
+<div style="margin-top:15px">
+
+<p>
+<b>
+選択式
+</b>
+</p>
+
+`;
+
+q.choices.forEach(
+(choice,i)=>{
+
+html += `
+
+<label>
+
+<input
+type="radio"
+name="q${index}"
+value="${i}">
+
+${choice}
+
+</label>
+
+<br>
+
+`;
+
+});
+
+html += `
+
+</div>
+
+<div style="margin-top:20px">
+
+<p>
+
+<b>
+理由を説明してください
+</b>
+
+</p>
+
+<textarea
+id="comment${index}"
+placeholder="選択理由を記入してください"
+></textarea>
+
+</div>
+
+</div>
+
+`;
+
+questionArea.innerHTML += html;
+
+});
+
+// -------------------------------------
+// 採点
+// -------------------------------------
+
+function gradeTest(){
+
+let total=0;
+
+const categoryScores={};
+
+shuffledQuestions.forEach(
+(q,index)=>{
+
+const selected =
+document.querySelector(
+`input[name="q${index}"]:checked`
+);
+
+if(
+selected &&
+Number(selected.value)
+=== q.answer
+){
+
+total++;
+
+if(
+!categoryScores[
+q.category
+]
+){
+
+categoryScores[
+q.category
+]=0;
+
+}
+
+categoryScores[
+q.category
+]++;
+
+}
+
+});
+
+let html=`
+
+総合得点:
+${total}
+/
+${shuffledQuestions.length}
+
+<br><br>
+
+カテゴリ別得点
+
+<br><br>
+
+`;
+
+Object.keys(
+categoryScores
+).forEach(cat=>{
+
+html += `
+${cat}
+:
+${categoryScores[cat]}
+点
+<br>
+`;
+
+});
+
+document
+.getElementById(
+"result"
+)
+.innerHTML=html;
+
+}
+
+// -------------------------------------
+// CSV出力
+// -------------------------------------
+
+function exportCSV(){
+
+const participant=
+
+document.getElementById(
+"participant"
+).value
+|| "unknown";
+
+const testType=
+
+document.querySelector(
+'input[name="testType"]:checked'
+).value;
+
+let csv=
+
+"participant,testType,question,category,selectedAnswer,correct,freeResponse,researcherScore,researcherComment\n";
+
+shuffledQuestions.forEach(
+(q,index)=>{
+
+const selected=
+
+document.querySelector(
+`input[name="q${index}"]:checked`
+);
+
+const selectedValue=
+
+selected
+?
+selected.value
+:
+"";
+
+const correct=
+
+selected &&
+Number(selected.value)
+=== q.answer
+?
+1
+:
+0;
+
+const response=
+
+document
+.getElementById(
+`comment${index}`
+)
+.value
+.replaceAll(
+",",
+" "
+)
+.replaceAll(
+"\n",
+" "
+);
+
+csv +=
+
+`${participant},${testType},Q${index+1},${q.category},${selectedValue},${correct},"${response}",,\n`;
+
+});
+
+const blob=
+
+new Blob(
+[csv],
+{
+type:
+"text/csv;charset=utf-8;"
+}
+);
+
+const link=
+
+document.createElement(
+"a"
+);
+
+link.href=
+URL.createObjectURL(
+blob
+);
+
+link.download=
+
+`${participant}_${testType}.csv`;
+
+link.click();
+
+}
+
+// -------------------------------------
+// script終了
+// -------------------------------------
+
+</script>
+
+</body>
+</html>
